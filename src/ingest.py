@@ -6,6 +6,7 @@ import hashlib
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
+from src.logger import general_logger
 
 load_dotenv()
 
@@ -176,24 +177,31 @@ def update_index(pdf_files: list[Path]):
 def main():
     if not PDFS_DIR.exists():
         print(f"Error: {PDFS_DIR} does not exist")
+        general_logger.error(f"PDF directory does not exist: {PDFS_DIR}")
         sys.exit(1)
+
+    general_logger.info("Starting ingest process")
 
     pdf_files = list(PDFS_DIR.glob("*.pdf"))
     if not pdf_files:
         print(f"No PDF files found in {PDFS_DIR}")
         print("Please put your PDF files in the pdfs/ directory first.")
+        general_logger.warning(f"No PDF files found in {PDFS_DIR}")
         sys.exit(0)
 
+    general_logger.info(f"Found {len(pdf_files)} PDF files")
     processed_files = get_processed_files()
     new_files = []
 
     for pdf_path in pdf_files:
         if pdf_path.stem not in processed_files:
             print(f"Processing: {pdf_path.name}")
+            general_logger.info(f"Processing new file: {pdf_path.name}")
             create_source_summary(pdf_path)
             new_files.append(pdf_path)
         else:
             print(f"Skipping (already processed): {pdf_path.name}")
+            general_logger.info(f"Skipping already processed file: {pdf_path.name}")
 
     if new_files:
         update_index(pdf_files)
@@ -208,8 +216,11 @@ def main():
         print("1. Edit the summary files in wiki/sources/")
         print("2. Run 'python src/index.py' to build vector index")
         print("3. Ask questions with 'python src/query.py \"你的问题\"'")
+        
+        general_logger.info(f"Ingest completed successfully: {len(new_files)} new files processed")
     else:
         print("No new files to process.")
+        general_logger.info("No new files to process")
 
 if __name__ == "__main__":
     main()

@@ -2,10 +2,12 @@
 import os
 import sys
 import json
+import time
 import numpy as np
 from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
+from src.logger import chat_logger, general_logger
 
 load_dotenv()
 
@@ -63,11 +65,22 @@ def search_chunks(query_embedding: list[float], index: dict) -> list[dict]:
     results.sort(key=lambda x: x["similarity"], reverse=True)
     return results[:TOP_K]
 
-def generate_answer(query: str, context_chunks: list[dict]) -> str:
+def generate_answer(query: str, context_chunks: list[dict], session_id: str = None, query_id: str = None) -> str:
+    generation_start = time.time()
+    
     context = "\n\n---\n\n".join([
         f"Document: {c['chunk']['document']}\n{c['chunk']['text']}"
         for c in context_chunks
     ])
+    
+    # 记录上下文
+    if session_id and query_id:
+        chat_logger.log_context(
+            session_id=session_id,
+            query_id=query_id,
+            context=context,
+            context_length=len(context)
+        )
     
     system_prompt = """你是一个专业的法律文档助手。请基于提供的上下文信息回答用户的问题。
 
@@ -95,7 +108,21 @@ def generate_answer(query: str, context_chunks: list[dict]) -> str:
         max_tokens=2000
     )
     
-    return response.choices[0].message.content
+    answer = response.choices[0].message.content
+    generation_time = time.time() - generation_start
+    
+    # 记录助手响应
+    if session_id and query_id:
+        chat_logger.log_assistant_response(
+            session_id=session_id,
+            query_id=query_id,
+            response=answer,
+            model=CHAT_MODEL,
+            generation_time=generation_time
+        )
+    
+    general_logger.info(f"Answer generated in {generation_time:.2f}s")
+    return answer
 
 def main():
     if len(sys.argv) < 2:
@@ -105,22 +132,61 @@ def main():
     
     query = " ".join(sys.argv[1:])
     
+    # 开始会话
+    session_id = chat_logger.log_start_session({
+        "mode": "cli_query",
+        "query": query
+    })
+    general_logger.info(f"CLI query session started: {session_id}")
+    
     print(f"Loading index...")
-    index = load_index()
+    try:
+        index = load_index()
+    except Exception as e:
+        general_logger.error(f"Failed to load index: {e}")
+        raise
     
     if not index["chunks"]:
         print("Error: No chunks found in index.")
+        general_logger.error("No chunks found in index")
         sys.exit(1)
     
+    # 记录用户查询
+    query_id = chat_logger.log_user_query(
+        session_id=session_id,
+        query=query
+    )
+    
     print(f"Generating embedding for query...")
+    general_logger.info(f"Processing query [{query_id}]: {query}")
+    
+    embedding_start = time.time()
     query_embedding = get_embedding(query)
+    embedding_time = time.time() - embedding_start
+    general_logger.info(f"Embedding generated for query [{query_id}] in {embedding_time:.2f}s")
     
     print(f"Searching relevant chunks...")
+    search_start = time.time()
     results = search_chunks(query_embedding, index)
+    search_time = time.time() - search_start
+    general_logger.info(f"Search completed for query [{query_id}] in {search_time:.2f}s, found {len(results)} results")
     
     if not results:
         print("No relevant chunks found.")
+        chat_logger.log_retrieval(
+            session_id=session_id,
+            query_id=query_id,
+            results=[]
+        )
         sys.exit(0)
+    
+    # 记录检索结果
+    chat_logger.log_retrieval(
+        session_id=session_id,
+        query_id=query_id,
+        results=results,
+        query_embedding=query_embedding
+    )
     
     print(f"\nFound {len(results)} relevant chunks:\n")
     for i, r in enumerate(results, 1):
@@ -128,10 +194,12 @@ def main():
         print(f"   Preview: {r['chunk']['text'][:100]}...\n")
     
     print(f"Generating answer...\n")
-    answer = generate_answer(query, results)
+    answer = generate_answer(query, results, session_id, query_id)
     print("=" * 80)
     print(answer)
     print("=" * 80)
+    
+    general_logger.info(f"Query [{query_id}] completed successfully")
 
 if __name__ == "__main__":
     main()

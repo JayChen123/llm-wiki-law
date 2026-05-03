@@ -3,6 +3,7 @@ import os
 import sys
 import json
 import hashlib
+import time
 import numpy as np
 from pathlib import Path
 from datetime import datetime
@@ -12,6 +13,7 @@ from flask_cors import CORS
 from openai import OpenAI
 from pypdf import PdfReader
 import tiktoken
+from src.logger import chat_logger, general_logger
 
 load_dotenv()
 
@@ -227,6 +229,10 @@ def build_index():
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
+    session_id = None
+    query_id = None
+    start_time = time.time()
+    
     try:
         data = request.get_json()
         query = data.get("query", "")
@@ -235,6 +241,22 @@ def chat():
         
         if not query:
             return jsonify({"error": "Query is required"}), 400
+        
+        # 记录会话开始
+        session_id = chat_logger.log_start_session({
+            "endpoint": "/api/chat",
+            "selected_documents": selected_docs,
+            "conversation_length": len(conversation_history)
+        })
+        
+        # 记录用户查询
+        query_id = chat_logger.log_user_query(
+            session_id=session_id,
+            query=query,
+            selected_documents=selected_docs
+        )
+        
+        general_logger.info(f"Processing query [{query_id}]: {query}")
         
         index = load_index()
         
@@ -249,8 +271,25 @@ def chat():
             index["chunks"] = filtered_chunks
             index["embeddings"] = filtered_embeddings
         
-        query_embedding = get_embeddings(query) if query else []
-        results = search_chunks(query_embedding, index) if index["chunks"] else []
+        # 生成查询嵌入
+        embedding_start = time.time()
+        query_embedding = get_embeddings([query]) if query else []
+        embedding_time = time.time() - embedding_start
+        general_logger.info(f"Embedding generated for query [{query_id}] in {embedding_time:.2f}s")
+        
+        # 搜索相关片段
+        search_start = time.time()
+        results = search_chunks(query_embedding[0] if query_embedding else [], index) if index["chunks"] else []
+        search_time = time.time() - search_start
+        general_logger.info(f"Search completed for query [{query_id}] in {search_time:.2f}s, found {len(results)} results")
+        
+        # 记录检索结果
+        chat_logger.log_retrieval(
+            session_id=session_id,
+            query_id=query_id,
+            results=results,
+            query_embedding=query_embedding[0] if query_embedding else None
+        )
         
         context = ""
         if results:
@@ -258,6 +297,14 @@ def chat():
                 f"文档: {c['chunk']['document']}\n{c['chunk']['text']}"
                 for c in results
             ])
+        
+        # 记录上下文
+        chat_logger.log_context(
+            session_id=session_id,
+            query_id=query_id,
+            context=context,
+            context_length=len(context)
+        )
         
         system_prompt = """你是一个专业的劳动法律顾问。请基于提供的上下文信息回答用户的问题。
 
@@ -283,21 +330,59 @@ def chat():
         messages.append({"role": "user", "content": user_prompt})
         
         def generate():
-            stream = client.chat.completions.create(
-                model=CHAT_MODEL,
-                messages=messages,
-                temperature=0.7,
-                max_tokens=2000,
-                stream=True
-            )
+            generation_start = time.time()
+            full_response = ""
             
-            for chunk in stream:
-                if chunk.choices[0].delta.content:
-                    yield chunk.choices[0].delta.content
+            try:
+                stream = client.chat.completions.create(
+                    model=CHAT_MODEL,
+                    messages=messages,
+                    temperature=0.7,
+                    max_tokens=2000,
+                    stream=True
+                )
+                
+                for chunk in stream:
+                    if chunk.choices[0].delta.content:
+                        content = chunk.choices[0].delta.content
+                        full_response += content
+                        yield content
+                
+                generation_time = time.time() - generation_start
+                
+                # 记录助手响应
+                chat_logger.log_assistant_response(
+                    session_id=session_id,
+                    query_id=query_id,
+                    response=full_response,
+                    model=CHAT_MODEL,
+                    generation_time=generation_time
+                )
+                
+                total_time = time.time() - start_time
+                general_logger.info(f"Query [{query_id}] completed in {total_time:.2f}s (generation: {generation_time:.2f}s)")
+                
+            except Exception as e:
+                chat_logger.log_error(
+                    session_id=session_id,
+                    query_id=query_id,
+                    error=f"Generation error: {str(e)}",
+                    step="generation"
+                )
+                general_logger.error(f"Error during generation for query [{query_id}]: {str(e)}")
+                raise
         
         return Response(stream_with_context(generate()), mimetype="text/plain")
         
     except Exception as e:
+        if session_id and query_id:
+            chat_logger.log_error(
+                session_id=session_id,
+                query_id=query_id,
+                error=f"Chat error: {str(e)}",
+                step="chat_endpoint"
+            )
+        general_logger.error(f"Error in chat endpoint: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
 @app.route("/api/wiki", methods=["GET"])

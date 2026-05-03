@@ -10,6 +10,7 @@
 - ✅ **知识库选择** - 灵活选择用于问答的文档
 - ⚡ **流式输出** - 大模型回答实时流式显示
 - 📖 **Wiki 集成** - 查看结构化的 Wiki 知识库
+- 📝 **完整日志追踪** - 记录从用户输入到回答的完整链路
 
 ## 📁 项目结构
 
@@ -30,19 +31,25 @@ llm_wiki_law/
 │   ├── ingest.md           # 摄入提示词
 │   ├── query.md            # 查询提示词
 │   └── lint.md             # 检查提示词
-├── raw/                     # 原始资源（预留）
+├── logs/                    # 日志文件目录
+│   ├── chat_YYYY-MM-DD.jsonl  # 每日聊天日志
+│   ├── chat.log            # 聊天系统日志
+│   └── general.log         # 通用系统日志
 ├── src/
 │   ├── app.py              # Flask Web 应用
 │   ├── index.py            # 构建向量索引
 │   ├── query.py            # 单次问答脚本
 │   ├── chat.py             # 交互式问答脚本
-│   └── ingest.py           # 知识摄入脚本
+│   ├── ingest.py           # 知识摄入脚本
+│   ├── logger.py           # 日志系统
+│   └── view_logs.py        # 日志查看工具
 ├── CLAUDE.md               # Wiki Schema 配置
 ├── .env                    # 环境变量配置
 ├── .env.example            # 环境变量示例
 ├── .gitignore              # Git 忽略文件
 ├── pyproject.toml          # 项目配置
 ├── run.sh                  # 启动脚本
+├── LOGGING.md              # 日志系统使用说明
 └── README.md               # 本文件
 ```
 
@@ -166,6 +173,25 @@ CHAT_MODEL=gpt-4o-mini
 | `/api/index` | POST | 构建索引 |
 | `/api/chat` | POST | 流式问答 |
 | `/api/wiki` | GET | 获取 Wiki 索引 |
+
+## 📊 日志系统
+
+本项目集成了完整的日志追踪系统，记录从用户输入到回答的完整链路。
+
+### 查看日志
+
+```bash
+# 列出今天的会话
+python src/view_logs.py list
+
+# 查看指定会话详情
+python src/view_logs.py show <session_id>
+
+# 查看统计信息
+python src/view_logs.py stats
+```
+
+详细使用说明请参见 [LOGGING.md](LOGGING.md)
 
 ## 🎯 技术栈
 

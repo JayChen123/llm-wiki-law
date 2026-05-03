@@ -12,6 +12,10 @@ wiki/*
 raw/*
 !raw/.gitkeep
 
+# Logs
+logs/*
+!logs/.gitkeep
+
 # Python
 __pycache__/
 *.py[cod]

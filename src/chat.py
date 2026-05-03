@@ -2,10 +2,12 @@
 import os
 import sys
 import json
+import time
 import numpy as np
 from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
+from src.logger import chat_logger, general_logger
 
 load_dotenv()
 
@@ -63,11 +65,22 @@ def search_chunks(query_embedding: list[float], index: dict) -> list[dict]:
     results.sort(key=lambda x: x["similarity"], reverse=True)
     return results[:TOP_K]
 
-def generate_answer(query: str, context_chunks: list[dict], conversation_history: list = None) -> str:
+def generate_answer(query: str, context_chunks: list[dict], conversation_history: list = None, session_id: str = None, query_id: str = None) -> str:
+    generation_start = time.time()
+    
     context = "\n\n---\n\n".join([
         f"文档: {c['chunk']['document']}\n{c['chunk']['text']}"
         for c in context_chunks
     ])
+    
+    # 记录上下文
+    if session_id and query_id:
+        chat_logger.log_context(
+            session_id=session_id,
+            query_id=query_id,
+            context=context,
+            context_length=len(context)
+        )
     
     system_prompt = """你是一个专业的劳动法律顾问。请基于提供的上下文信息回答用户的问题。
 
@@ -99,7 +112,21 @@ def generate_answer(query: str, context_chunks: list[dict], conversation_history
         max_tokens=2000
     )
     
-    return response.choices[0].message.content
+    answer = response.choices[0].message.content
+    generation_time = time.time() - generation_start
+    
+    # 记录助手响应
+    if session_id and query_id:
+        chat_logger.log_assistant_response(
+            session_id=session_id,
+            query_id=query_id,
+            response=answer,
+            model=CHAT_MODEL,
+            generation_time=generation_time
+        )
+    
+    general_logger.info(f"Answer generated in {generation_time:.2f}s")
+    return answer
 
 def print_banner():
     print("=" * 80)
@@ -130,6 +157,7 @@ def main():
         index = load_index()
     except Exception as e:
         print(f"❌ 加载索引失败: {e}")
+        general_logger.error(f"Failed to load index: {e}")
         return
     
     print(f"✅ 索引加载成功！")
@@ -140,6 +168,14 @@ def main():
         print(f"   - 文档列表: {', '.join(index['documents'].keys())}")
     
     print_help()
+    
+    # 开始会话
+    session_id = chat_logger.log_start_session({
+        "mode": "interactive_cli",
+        "index_documents": len(index['documents']),
+        "index_chunks": len(index['chunks'])
+    })
+    general_logger.info(f"Interactive session started: {session_id}")
     
     conversation_history = []
     
@@ -152,6 +188,7 @@ def main():
             
             if user_input.lower() in ['/quit', '/q', 'exit', 'quit']:
                 print("👋 再见！")
+                general_logger.info(f"Session {session_id} ended by user")
                 break
             
             if user_input.lower() in ['/help', '/h']:
@@ -169,20 +206,50 @@ def main():
                     print(f"  - {doc_name} ({doc_info['num_chunks']} 个文本块)")
                 continue
             
+            # 记录用户查询
+            query_id = chat_logger.log_user_query(
+                session_id=session_id,
+                query=user_input
+            )
+            
             print("\n🔍 正在搜索相关内容...")
+            general_logger.info(f"Processing query [{query_id}]: {user_input}")
+            
+            # 生成嵌入
+            embedding_start = time.time()
             query_embedding = get_embedding(user_input)
+            embedding_time = time.time() - embedding_start
+            general_logger.info(f"Embedding generated for query [{query_id}] in {embedding_time:.2f}s")
+            
+            # 搜索相关片段
+            search_start = time.time()
             results = search_chunks(query_embedding, index)
+            search_time = time.time() - search_start
+            general_logger.info(f"Search completed for query [{query_id}] in {search_time:.2f}s, found {len(results)} results")
             
             if not results:
                 print("❌ 未找到相关内容")
+                chat_logger.log_retrieval(
+                    session_id=session_id,
+                    query_id=query_id,
+                    results=[]
+                )
                 continue
+            
+            # 记录检索结果
+            chat_logger.log_retrieval(
+                session_id=session_id,
+                query_id=query_id,
+                results=results,
+                query_embedding=query_embedding
+            )
             
             print(f"📖 找到 {len(results)} 个相关片段:")
             for i, r in enumerate(results, 1):
                 print(f"  {i}. {r['chunk']['document']} (相似度: {r['similarity']:.3f})")
             
             print("\n🤖 正在生成回答...")
-            answer = generate_answer(user_input, results, conversation_history)
+            answer = generate_answer(user_input, results, conversation_history, session_id, query_id)
             
             print("\n" + "=" * 80)
             print("🤖 回答:")
@@ -198,9 +265,18 @@ def main():
             
         except KeyboardInterrupt:
             print("\n\n👋 再见！")
+            general_logger.info(f"Session {session_id} ended by keyboard interrupt")
             break
         except Exception as e:
             print(f"\n❌ 发生错误: {e}")
+            if 'query_id' in locals():
+                chat_logger.log_error(
+                    session_id=session_id,
+                    query_id=query_id,
+                    error=str(e),
+                    step="main_loop"
+                )
+            general_logger.error(f"Error in session {session_id}: {str(e)}")
             import traceback
             traceback.print_exc()
 
