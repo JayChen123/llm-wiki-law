@@ -1,0 +1,42 @@
+# Environment
+.env
+.venv/
+
+# Index and data
+index/*
+!index/.gitkeep
+pdfs/*
+!pdfs/.gitkeep
+wiki/*
+!wiki/.gitkeep
+raw/*
+!raw/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

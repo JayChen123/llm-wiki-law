@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Wiki Law - 劳动法知识库</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            max-width: 1400px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 320px;
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .sidebar-header h1 {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .sidebar-header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .section {
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #e9ecef;
+        }
+
+        .upload-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .upload-text {
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .upload-hint {
+            font-size: 11px;
+            color: #adb5bd;
+            margin-top: 4px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .document-list {
+            list-style: none;
+        }
+
+        .document-item {
+            padding: 12px;
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .document-item:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .document-item.selected {
+            border-color: #667eea;
+            background: #e9ecef;
+        }
+
+        .document-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #667eea;
+        }
+
+        .document-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .document-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: #212529;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .document-meta {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 2px;
+        }
+
+        .index-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .index-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .index-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .chat-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e9ecef;
+            background: #f8f9fa;
+        }
+
+        .chat-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .chat-subtitle {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 4px;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #ffffff;
+        }
+
+        .message {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .message.assistant .avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message.user .avatar {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .message-content {
+            max-width: 75%;
+            padding: 14px 18px;
+            border-radius: 12px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .message.assistant .message-content {
+            background: #f8f9fa;
+            color: #212529;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-content p {
+            margin-bottom: 8px;
+        }
+
+        .message-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 14px 18px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #6c757d;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+                opacity: 0.4;
+            }
+            30% {
+                transform: translateY(-4px);
+                opacity: 1;
+            }
+        }
+
+        .input-area {
+            padding: 20px 24px;
+            border-top: 1px solid #e9ecef;
+            background: #f8f9fa;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-box {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-box textarea {
+            width: 100%;
+            padding: 14px 16px;
+            padding-right: 50px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: none;
+            outline: none;
+            transition: all 0.3s;
+            background: white;
+            line-height: 1.5;
+            max-height: 120px;
+        }
+
+        .input-box textarea:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status-bar {
+            padding: 8px 24px;
+            background: #fff3cd;
+            color: #856404;
+            font-size: 12px;
+            display: none;
+        }
+
+        .status-bar.visible {
+            display: block;
+        }
+
+        .wiki-panel {
+            margin-top: 20px;
+        }
+
+        .wiki-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .wiki-content {
+            margin-top: 12px;
+            padding: 16px;
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .wiki-content.visible {
+            display: block;
+        }
+
+        .wiki-content pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #6c757d;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .empty-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+        }
+
+        .empty-text {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>⚖️ LLM Wiki Law</h1>
+                <p>劳动法知识库问答系统</p>
+            </div>
+            <div class="sidebar-content">
+                <div class="section">
+                    <div class="section-title">
+                        <span>📤</span> 上传文档
+                    </div>
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📁</div>
+                        <div class="upload-text">点击或拖拽上传 PDF</div>
+                        <div class="upload-hint">支持 .pdf 格式</div>
+                        <input type="file" id="fileInput" accept=".pdf" multiple>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">
+                        <span>📚</span> 知识库文档
+                    </div>
+                    <ul class="document-list" id="documentList">
+                        <div class="empty-state" style="padding: 20px;">
+                            <div style="font-size: 24px; margin-bottom: 8px;">📄</div>
+                            <div style="font-size: 12px; color: #6c757d;">暂无文档</div>
+                        </div>
+                    </ul>
+                </div>
+
+                <div class="section">
+                    <button class="index-btn" id="indexBtn">🔄 构建/更新索引</button>
+                </div>
+
+                <div class="wiki-panel">
+                    <div class="wiki-toggle" id="wikiToggle">
+                        <span>📖 Wiki 知识库</span>
+                        <span id="wikiArrow">▼</span>
+                    </div>
+                    <div class="wiki-content" id="wikiContent">
+                        <pre id="wikiIndex">加载中...</pre>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-area">
+            <div class="chat-header">
+                <div class="chat-title">💬 劳动法知识库</div>
+                <div class="chat-subtitle">基于上传的法律文档进行智能问答</div>
+            </div>
+            <div class="chat-container" id="chatContainer">
+                <div class="empty-state">
+                    <div class="empty-icon">🤖</div>
+                    <div class="empty-title">欢迎使用劳动法知识库</div>
+                    <div class="empty-text">
+                        请先上传 PDF 文档并构建索引，<br>
+                        然后就可以开始提问了！
+                    </div>
+                </div>
+            </div>
+            <div class="status-bar" id="statusBar"></div>
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <div class="input-box">
+                        <textarea id="messageInput" placeholder="请输入您的问题..." rows="1"></textarea>
+                    </div>
+                    <button class="send-btn" id="sendBtn">➤</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let selectedDocuments = new Set();
+        let conversationHistory = [];
+        let isLoading = false;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const documentList = document.getElementById('documentList');
+        const indexBtn = document.getElementById('indexBtn');
+        const chatContainer = document.getElementById('chatContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusBar = document.getElementById('statusBar');
+        const wikiToggle = document.getElementById('wikiToggle');
+        const wikiContent = document.getElementById('wikiContent');
+        const wikiArrow = document.getElementById('wikiArrow');
+        const wikiIndex = document.getElementById('wikiIndex');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.pdf'));
+            uploadFiles(files);
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            uploadFiles(Array.from(e.target.files));
+            fileInput.value = '';
+        });
+
+        async function uploadFiles(files) {
+            for (const file of files) {
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                try {
+                    showStatus(`正在上传 ${file.name}...`);
+                    const response = await fetch('/api/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        showStatus(`${file.name} 上传成功！`);
+                        await loadDocuments();
+                    }
+                } catch (error) {
+                    showStatus(`上传失败: ${error.message}`);
+                }
+            }
+            setTimeout(hideStatus, 2000);
+        }
+
+        async function loadDocuments() {
+            try {
+                const response = await fetch('/api/documents');
+                const data = await response.json();
+                
+                if (data.indexed.length === 0 && data.available.length === 0) {
+                    documentList.innerHTML = `
+                        <div class="empty-state" style="padding: 20px;">
+                            <div style="font-size: 24px; margin-bottom: 8px;">📄</div>
+                            <div style="font-size: 12px; color: #6c757d;">暂无文档</div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = '';
+                
+                if (data.indexed.length > 0) {
+                    html += '<div style="font-size: 11px; color: #28a745; margin-bottom: 8px; font-weight: 600;">✓ 已索引</div>';
+                    for (const doc of data.indexed) {
+                        const checked = selectedDocuments.has(doc.name) ? 'checked' : '';
+                        html += `
+                            <li class="document-item ${selectedDocuments.has(doc.name) ? 'selected' : ''}" data-name="${doc.name}">
+                                <input type="checkbox" ${checked} onchange="toggleDocument('${doc.name}', this)">
+                                <div class="document-info">
+                                    <div class="document-name">${doc.name}</div>
+                                    <div class="document-meta">${doc.num_chunks} 个文本块</div>
+                                </div>
+                            </li>
+                        `;
+                    }
+                }
+                
+                if (data.available.length > 0) {
+                    const unindexed = data.available.filter(n => !data.indexed.find(d => d.name === n));
+                    if (unindexed.length > 0) {
+                        html += '<div style="font-size: 11px; color: #ffc107; margin: 16px 0 8px 0; font-weight: 600;">⏳ 待索引</div>';
+                        for (const name of unindexed) {
+                            html += `
+                                <li class="document-item" data-name="${name}">
+                                    <span style="width: 18px;"></span>
+                                    <div class="document-info">
+                                        <div class="document-name">${name}</div>
+                                        <div class="document-meta">点击"构建索引"进行处理</div>
+                                    </div>
+                                </li>
+                            `;
+                        }
+                    }
+                }
+                
+                documentList.innerHTML = html;
+                
+                if (data.indexed.length > 0 && selectedDocuments.size === 0) {
+                    data.indexed.forEach(d => selectedDocuments.add(d.name));
+                    loadDocuments();
+                }
+            } catch (error) {
+                console.error('Error loading documents:', error);
+            }
+        }
+
+        window.toggleDocument = function(name, checkbox) {
+            if (checkbox.checked) {
+                selectedDocuments.add(name);
+            } else {
+                selectedDocuments.delete(name);
+            }
+            const item = document.querySelector(`.document-item[data-name="${name}"]`);
+            if (item) {
+                item.classList.toggle('selected', checkbox.checked);
+            }
+        };
+
+        indexBtn.addEventListener('click', async () => {
+            try {
+                showStatus('正在构建索引，请稍候...');
+                indexBtn.disabled = true;
+                
+                const response = await fetch('/api/index', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ documents: Array.from(selectedDocuments) })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showStatus(`索引构建成功！共 ${result.total_documents} 个文档，${result.total_chunks} 个文本块`);
+                    await loadDocuments();
+                } else {
+                    showStatus(`索引构建失败: ${result.error}`);
+                }
+            } catch (error) {
+                showStatus(`索引构建失败: ${error.message}`);
+            } finally {
+                indexBtn.disabled = false;
+                setTimeout(hideStatus, 3000);
+            }
+        });
+
+        wikiToggle.addEventListener('click', () => {
+            wikiContent.classList.toggle('visible');
+            wikiArrow.textContent = wikiContent.classList.contains('visible') ? '▲' : '▼';
+            if (wikiContent.classList.contains('visible')) {
+                loadWikiIndex();
+            }
+        });
+
+        async function loadWikiIndex() {
+            try {
+                const response = await fetch('/api/wiki');
+                const data = await response.json();
+                wikiIndex.textContent = data.content || '暂无 Wiki 内容';
+            } catch (error) {
+                wikiIndex.textContent = '加载失败';
+            }
+        }
+
+        function showStatus(message) {
+            statusBar.textContent = message;
+            statusBar.classList.add('visible');
+        }
+
+        function hideStatus() {
+            statusBar.classList.remove('visible');
+        }
+
+        function addMessage(role, content) {
+            const emptyState = chatContainer.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.innerHTML = `
+                <div class="avatar">${role === 'assistant' ? '🤖' : '👤'}</div>
+                <div class="message-content">${content}</div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            return messageDiv;
+        }
+
+        function addTypingIndicator() {
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message assistant';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const typing = document.getElementById('typingIndicator');
+            if (typing) {
+                typing.remove();
+            }
+        }
+
+        async function sendMessage() {
+            const query = messageInput.value.trim();
+            if (!query || isLoading) return;
+            
+            isLoading = true;
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+            
+            addMessage('user', query);
+            addTypingIndicator();
+            
+            conversationHistory.push({ role: 'user', content: query });
+            
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        documents: Array.from(selectedDocuments),
+                        history: conversationHistory.slice(0, -1)
+                    })
+                });
+                
+                removeTypingIndicator();
+                
+                const messageDiv = addMessage('assistant', '');
+                const contentDiv = messageDiv.querySelector('.message-content');
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullContent = '';
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const chunk = decoder.decode(value);
+                    fullContent += chunk;
+                    contentDiv.textContent = fullContent;
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                }
+                
+                conversationHistory.push({ role: 'assistant', content: fullContent });
+                
+            } catch (error) {
+                removeTypingIndicator();
+                addMessage('assistant', `抱歉，发生错误: ${error.message}`);
+            } finally {
+                isLoading = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        
+        messageInput.addEventListener('input', () => {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+        });
+
+        loadDocuments();
+    </script>
+</body>
+</html>
