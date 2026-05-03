@@ -1,5 +1,5 @@
 # LLM Wiki Law
-
+![img.png](images/img.png)
 参考 Andrej Karpathy 的 LLM Wiki 模式构建的劳动法知识库问答系统。支持本地 Ollama 模型和 OpenAI 兼容 API，提供美观的 Web 界面。
 
 ## ✨ 功能特性

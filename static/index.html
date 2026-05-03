@@ -294,6 +294,59 @@
             margin-bottom: 0;
         }
 
+        .sources-section {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #dee2e6;
+            font-size: 12px;
+        }
+
+        .sources-title {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .source-item {
+            background: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            border-left: 3px solid #667eea;
+            transition: all 0.2s;
+        }
+
+        .source-item:hover {
+            background: #f8f9ff;
+            transform: translateX(4px);
+        }
+
+        .source-document {
+            font-weight: 500;
+            color: #212529;
+            margin-bottom: 4px;
+        }
+
+        .source-meta {
+            font-size: 11px;
+            color: #6c757d;
+            display: flex;
+            gap: 12px;
+        }
+
+        .similarity-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
         .typing-indicator {
             display: flex;
             gap: 4px;
@@ -515,6 +568,13 @@
                         <span id="wikiArrow">▼</span>
                     </div>
                     <div class="wiki-content" id="wikiContent">
+                        <div id="wikiTabs" style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button class="wiki-tab active" data-tab="index" style="padding: 6px 12px; background: #667eea; color: white; border: none; border-radius: 6px; font-size: 12px; cursor: pointer;">索引</button>
+                            <button class="wiki-tab" data-tab="sources" style="padding: 6px 12px; background: #e9ecef; color: #495057; border: none; border-radius: 6px; font-size: 12px; cursor: pointer;">源文件</button>
+                            <button class="wiki-tab" data-tab="concepts" style="padding: 6px 12px; background: #e9ecef; color: #495057; border: none; border-radius: 6px; font-size: 12px; cursor: pointer;">概念</button>
+                            <button class="wiki-tab" data-tab="cases" style="padding: 6px 12px; background: #e9ecef; color: #495057; border: none; border-radius: 6px; font-size: 12px; cursor: pointer;">案例</button>
+                            <button class="wiki-tab" data-tab="log" style="padding: 6px 12px; background: #e9ecef; color: #495057; border: none; border-radius: 6px; font-size: 12px; cursor: pointer;">日志</button>
+                        </div>
                         <pre id="wikiIndex">加载中...</pre>
                     </div>
                 </div>
@@ -616,7 +676,7 @@
             try {
                 const response = await fetch('/api/documents');
                 const data = await response.json();
-                
+                        
                 if (data.indexed.length === 0 && data.available.length === 0) {
                     documentList.innerHTML = `
                         <div class="empty-state" style="padding: 20px;">
@@ -626,9 +686,20 @@
                     `;
                     return;
                 }
-                
+                        
                 let html = '';
-                
+                        
+                // 显示统计信息
+                if (data.total_indexed > 0) {
+                    html += `
+                        <div style="background: #e8f5e9; padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 11px;">
+                            <div style="color: #2e7d32; font-weight: 600; margin-bottom: 4px;">📊 索引统计</div>
+                            <div style="color: #555;">已索引: ${data.total_indexed} 个文档</div>
+                            <div style="color: #555;">文本块: ${data.total_chunks} 个</div>
+                        </div>
+                    `;
+                }
+                        
                 if (data.indexed.length > 0) {
                     html += '<div style="font-size: 11px; color: #28a745; margin-bottom: 8px; font-weight: 600;">✓ 已索引</div>';
                     for (const doc of data.indexed) {
@@ -644,34 +715,46 @@
                         `;
                     }
                 }
-                
-                if (data.available.length > 0) {
-                    const unindexed = data.available.filter(n => !data.indexed.find(d => d.name === n));
-                    if (unindexed.length > 0) {
-                        html += '<div style="font-size: 11px; color: #ffc107; margin: 16px 0 8px 0; font-weight: 600;">⏳ 待索引</div>';
-                        for (const name of unindexed) {
-                            html += `
-                                <li class="document-item" data-name="${name}">
-                                    <span style="width: 18px;"></span>
-                                    <div class="document-info">
-                                        <div class="document-name">${name}</div>
-                                        <div class="document-meta">点击"构建索引"进行处理</div>
-                                    </div>
-                                </li>
-                            `;
-                        }
+                        
+                // 显示未索引的文件
+                if (data.unindexed && data.unindexed.length > 0) {
+                    html += '<div style="font-size: 11px; color: #ffc107; margin: 16px 0 8px 0; font-weight: 600;">⏳ 待索引 (' + data.unindexed.length + ')</div>';
+                    for (const name of data.unindexed) {
+                        html += `
+                            <li class="document-item" data-name="${name}">
+                                <span style="width: 18px;"></span>
+                                <div class="document-info">
+                                    <div class="document-name">${name}</div>
+                                    <div class="document-meta">点击“构建索引”进行处理</div>
+                                </div>
+                            </li>
+                        `;
                     }
                 }
-                
+                        
                 documentList.innerHTML = html;
-                
+                        
+                // 自动选择所有已索引的文档
                 if (data.indexed.length > 0 && selectedDocuments.size === 0) {
                     data.indexed.forEach(d => selectedDocuments.add(d.name));
-                    loadDocuments();
+                    updateDocumentSelectionUI();
                 }
             } catch (error) {
                 console.error('Error loading documents:', error);
+                showStatus('加载文档列表失败');
             }
+        }
+                
+        function updateDocumentSelectionUI() {
+            // 更新所有复选框的选中状态
+            document.querySelectorAll('.document-item').forEach(item => {
+                const docName = item.dataset.name;
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                if (checkbox) {
+                    checkbox.checked = selectedDocuments.has(docName);
+                    item.classList.toggle('selected', selectedDocuments.has(docName));
+                }
+            });
         }
 
         window.toggleDocument = function(name, checkbox) {
@@ -700,13 +783,14 @@
                 const result = await response.json();
                 
                 if (result.success) {
-                    showStatus(`索引构建成功！共 ${result.total_documents} 个文档，${result.total_chunks} 个文本块`);
+                    showStatus(`✅ 索引构建成功！共 ${result.total_documents} 个文档，${result.total_chunks} 个文本块`);
+                    // 重新加载文档列表，确保显示最新数据
                     await loadDocuments();
                 } else {
-                    showStatus(`索引构建失败: ${result.error}`);
+                    showStatus(`❌ 索引构建失败: ${result.error}`);
                 }
             } catch (error) {
-                showStatus(`索引构建失败: ${error.message}`);
+                showStatus(`❌ 索引构建失败: ${error.message}`);
             } finally {
                 indexBtn.disabled = false;
                 setTimeout(hideStatus, 3000);
@@ -730,6 +814,124 @@
                 wikiIndex.textContent = '加载失败';
             }
         }
+
+        async function loadWikiSources() {
+            try {
+                const response = await fetch('/api/wiki/sources');
+                const data = await response.json();
+                
+                if (data.sources.length === 0) {
+                    wikiIndex.textContent = '暂无源文件摘要';
+                    return;
+                }
+                
+                let content = '# 源文件摘要\n\n';
+                data.sources.forEach(source => {
+                    content += `## ${source.title}\n\n`;
+                    content += `${source.preview}\n\n`;
+                    content += `---\n\n`;
+                });
+                
+                wikiIndex.textContent = content;
+            } catch (error) {
+                wikiIndex.textContent = '加载失败';
+            }
+        }
+
+        async function loadWikiConcepts() {
+            try {
+                const response = await fetch('/api/wiki/concepts');
+                const data = await response.json();
+                
+                if (data.concepts.length === 0) {
+                    wikiIndex.textContent = '暂无概念页面';
+                    return;
+                }
+                
+                let content = '# 法律概念\n\n';
+                data.concepts.forEach(concept => {
+                    content += `## ${concept.title}\n\n`;
+                    content += `${concept.preview}\n\n`;
+                    content += `---\n\n`;
+                });
+                
+                wikiIndex.textContent = content;
+            } catch (error) {
+                wikiIndex.textContent = '加载失败';
+            }
+        }
+
+        async function loadWikiCases() {
+            try {
+                const response = await fetch('/api/wiki/cases');
+                const data = await response.json();
+                
+                if (data.cases.length === 0) {
+                    wikiIndex.textContent = '暂无案例';
+                    return;
+                }
+                
+                let content = '# 案例分析\n\n';
+                data.cases.forEach(caseItem => {
+                    content += `## ${caseItem.title}\n\n`;
+                    content += `${caseItem.preview}\n\n`;
+                    content += `---\n\n`;
+                });
+                
+                wikiIndex.textContent = content;
+            } catch (error) {
+                wikiIndex.textContent = '加载失败';
+            }
+        }
+
+        async function loadWikiLog() {
+            try {
+                const response = await fetch('/api/wiki/log');
+                const data = await response.json();
+                wikiIndex.textContent = data.content || '暂无操作日志';
+            } catch (error) {
+                wikiIndex.textContent = '加载失败';
+            }
+        }
+
+        // Wiki 标签切换
+        document.querySelectorAll('.wiki-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // 移除所有active类
+                document.querySelectorAll('.wiki-tab').forEach(t => {
+                    t.classList.remove('active');
+                    t.style.background = '#e9ecef';
+                    t.style.color = '#495057';
+                });
+                
+                // 添加active类到当前标签
+                tab.classList.add('active');
+                tab.style.background = '#667eea';
+                tab.style.color = 'white';
+                
+                // 加载对应内容
+                const tabName = tab.dataset.tab;
+                wikiIndex.textContent = '加载中...';
+                
+                switch(tabName) {
+                    case 'index':
+                        loadWikiIndex();
+                        break;
+                    case 'sources':
+                        loadWikiSources();
+                        break;
+                    case 'concepts':
+                        loadWikiConcepts();
+                        break;
+                    case 'cases':
+                        loadWikiCases();
+                        break;
+                    case 'log':
+                        loadWikiLog();
+                        break;
+                }
+            });
+        });
 
         function showStatus(message) {
             statusBar.textContent = message;
@@ -813,14 +1015,52 @@
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let fullContent = '';
+                let sourcesData = null;
                 
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) break;
                     const chunk = decoder.decode(value);
                     fullContent += chunk;
+                    
+                    // 检查是否包含来源信息
+                    const sourcesIndex = fullContent.indexOf('__SOURCES__:');
+                    if (sourcesIndex !== -1) {
+                        const contentPart = fullContent.substring(0, sourcesIndex);
+                        const sourcesPart = fullContent.substring(sourcesIndex + 12);
+                        try {
+                            sourcesData = JSON.parse(sourcesPart);
+                            fullContent = contentPart;
+                        } catch (e) {
+                            // 如果解析失败，继续累积
+                        }
+                    }
+                    
                     contentDiv.textContent = fullContent;
                     chatContainer.scrollTop = chatContainer.scrollHeight;
+                }
+                
+                // 显示来源信息
+                if (sourcesData && sourcesData.length > 0) {
+                    const sourcesDiv = document.createElement('div');
+                    sourcesDiv.className = 'sources-section';
+                    
+                    let sourcesHTML = '<div class="sources-title">📚 参考来源</div>';
+                    sourcesData.forEach((source, index) => {
+                        const similarityPercent = Math.round(source.similarity * 100);
+                        sourcesHTML += `
+                            <div class="source-item">
+                                <div class="source-document">${index + 1}. ${source.document}</div>
+                                <div class="source-meta">
+                                    <span class="similarity-badge">相似度: ${similarityPercent}%</span>
+                                    <span>片段 #${source.chunk_id}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    sourcesDiv.innerHTML = sourcesHTML;
+                    contentDiv.appendChild(sourcesDiv);
                 }
                 
                 conversationHistory.push({ role: 'assistant', content: fullContent });
